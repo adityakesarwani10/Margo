@@ -1,87 +1,153 @@
-# chat-with-pdf
+<div align="center">
 
-Log in, add PDFs, and:
+# Margo
 
-- **Chat** with them. Answers are grounded in your documents with clickable page citations `[1]`. Click one to read the page it came from.
-- **Outside knowledge only when it's really needed.** If your PDFs can't answer a related question, the AI may add general knowledge, always in a separate, clearly labelled *Outside knowledge* box. Turn the switch off to use your PDFs only.
-- **Quiz** yourself with multiple-choice questions (1–20, easy / medium / hard, optional topic).
-  - **Most important** mode asks exam-likely questions about the key concepts, definitions and ideas the PDF repeats. **Mixed** mode spreads questions across the whole document.
-  - **Every quiz is new.** The app remembers what it has already asked in each chat. Each new quiz uses passages it hasn't used yet and never repeats earlier questions. *Start over* clears this memory.
-- **Summaries & notes**: a summary, key points or study notes, with copy and Markdown download.
-- **Everything is saved to your account**: every chat with its PDFs and full message history, every quiz with your answers and score, and every summary. Reopen any of them from the sidebar.
-- Light and dark themes, which follow your system setting until you choose one.
+**Talk to your PDFs. Quiz yourself on what matters. Keep every answer, score and note.**
 
-Stack: **FastAPI** (Python) + **React/Vite/TypeScript**, **MongoDB Atlas** for storage, **Groq** as the LLM.
+An AI study partner that answers from *your* documents with page citations, writes exam-style quizzes that never repeat, and turns long PDFs into summaries and study notes.
 
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
+![Groq](https://img.shields.io/badge/LLM-Groq-F55036)
+
+<img src="docs/screenshots/chat-light.png" alt="Chatting with a PDF: an answer with a highlighted citation and a labelled outside-knowledge box" width="900" />
+
+</div>
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Project structure](#project-structure)
+- [API reference](#api-reference)
+- [Data model](#data-model)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+- [Deploying](#deploying)
+- [Roadmap](#roadmap)
+
+---
+
+## Features
+
+### 💬 Chat with your documents
+- **Answers come from your PDFs.** Every claim is followed by a citation chip like `[1]`. Click it to read the exact page it came from.
+- **Outside knowledge only when it's really needed.** If your PDFs can't answer a related question, the AI may add general knowledge, always in a separate, clearly labelled *Outside knowledge* box, never mixed in with cited text. One switch turns it off completely.
+- **Several PDFs per chat.** Ask across all of them, or click a PDF to focus on it.
+- **Streaming replies** with a Stop button. Follow-up questions like "why?" or "explain more" keep the context.
+
+### 📝 Quizzes that teach
+- **Most important** mode asks exam-likely questions about the concepts, definitions and ideas the document repeats and emphasises, and shows you those key concepts.
+- **Mixed** mode spreads questions across the whole document.
+- **Never the same quiz twice.** The app remembers what it has asked in each chat, moves on to material you haven't been tested on, and never repeats a question.
+- Easy, medium or hard; 1–20 questions; optional topic. Each answer is explained and linked to its source page.
+
+### 📚 Summaries and study notes
+- A **summary**, **key points** or structured **study notes** with key terms in bold.
+- Long documents are handled section by section. Copy the result or download it as Markdown.
+
+### 🔐 Accounts and saved history
+- Email and password login. Passwords are hashed with bcrypt, and sessions use signed JWTs.
+- **Everything is saved:** each chat with its PDFs and full message history, every quiz with your answers and score, and every summary.
+- Rename, search and delete chats. Download your original PDFs again any time.
+
+### 🎨 Designed for studying
+- A highlighter theme: anything that comes from your PDF looks marked with a highlighter.
+- **Light and dark mode.** It follows your system setting until you choose, then remembers your choice.
+- Readable fonts (Atkinson Hyperlegible for body text), bundled so it works offline. Responsive down to mobile, keyboard accessible, and it respects reduced-motion settings.
+
+---
+
+## Screenshots
+
+| Log in | Dark mode |
+|---|---|
+| <img src="docs/screenshots/login.png" alt="Login screen" width="440" /> | <img src="docs/screenshots/chat-dark.png" alt="Chat in dark mode" width="440" /> |
+
+| Quizzes with saved scores |
+|---|
+| <img src="docs/screenshots/quiz.png" alt="Quiz with explanations and a list of past quizzes with scores" width="880" /> |
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    U[Browser<br/>React + Vite] -- JWT --> API[FastAPI]
+    API --> P[pypdf<br/>page text]
+    P --> C[Page-aware chunks]
+    C --> R[BM25+ search<br/>+ importance ranking]
+    R --> L[Groq LLM]
+    L -- streamed answer<br/>with citations --> U
+    API <--> M[(MongoDB Atlas<br/>users, chats, messages,<br/>quizzes, summaries)]
+    API <--> G[(GridFS<br/>original PDFs)]
 ```
-chat-with-pdf/
-├── backend/
-│   ├── app/
-│   │   ├── main.py            # API routes (auth, chats, documents, messages, quizzes, summaries)
-│   │   ├── auth.py            # email + password accounts: bcrypt hashing, JWT login tokens
-│   │   ├── db.py              # MongoDB connection, indexes, GridFS storage for PDF files
-│   │   ├── store.py           # loads a chat from MongoDB, caching its search index
-│   │   ├── services.py        # chat / quiz / summary logic
-│   │   ├── pdf_processing.py  # text extraction + page-aware chunking
-│   │   ├── retrieval.py       # BM25+ keyword search, importance ranking for quizzes
-│   │   ├── llm.py             # Groq client wrapper
-│   │   ├── prompts.py         # all prompts in one place
-│   │   └── config.py          # settings from .env
-│   ├── tests/test_api.py      # end-to-end tests with a fake LLM and an in-memory MongoDB
-│   ├── requirements.txt
-│   └── .env.example
-└── frontend/
-    ├── src/
-    │   ├── App.tsx            # login gate, chat list, open chat
-    │   ├── api.ts             # API client: auth token, streaming chat
-    │   └── components/        # AuthScreen, Sidebar, DocBar, ChatPanel, QuizPanel, SummaryPanel, …
-    └── package.json
-```
 
-## 1. Set up MongoDB Atlas (free)
+1. **Upload.** `pypdf` extracts text page by page. The original file is stored in GridFS and the page text in MongoDB. Each page is split into overlapping chunks of about 1,200 characters that never cross a page boundary, so every chunk maps to exactly one page for citations.
+2. **Retrieve.** Questions are matched against chunks with **BM25+** keyword search. Groq has no embeddings API, and BM25 needs no model download. Short follow-ups borrow words from your previous question. Search indexes are cached per chat and rebuilt only when its PDFs change.
+3. **Answer.** The best chunks go to Groq as numbered sources, together with recent conversation history. The prompt requires a citation for every claim and allows outside knowledge only as a labelled last resort. The answer streams back and is saved when it finishes, or when you press Stop.
+4. **Quiz.** *Most important* ranks passages by **recurring concepts**, meaning terms that appear on many pages, with repeated headers and footers ignored, plus **emphasis cues** such as "is defined as", "important" and "types of". It always includes the best passages not used yet, and earlier questions are sent with an instruction not to repeat them. Groq's JSON mode returns the quiz, and every question is validated before you see it.
+5. **Summarise.** Pages are grouped into sections. Each section is condensed, then the notes are combined into the final output. Very long documents are sampled evenly to stay within rate limits, and the app tells you when it does this.
 
-1. Sign in at <https://cloud.mongodb.com> and create a free **M0** cluster.
-2. **Database Access** → *Add New Database User*. Pick a username and password and give it *Read and write to any database*.
-3. **Network Access** → *Add IP Address* → *Add Current IP Address*. For quick local testing you can use `0.0.0.0/0` (allow from anywhere), but don't leave that on for a real deployment.
-4. **Database** → *Connect* → *Drivers* → *Python*, then copy the connection string. It looks like:
-   `mongodb+srv://myuser:<password>@cluster0.abcde.mongodb.net/?retryWrites=true&w=majority`
-   Replace `<password>` with the user's password. If the password contains `@ : / ? # %`, URL-encode it (for example `@` becomes `%40`).
+---
 
-The app creates its database (`chat_with_pdf`), collections and indexes on first use.
+## Quick start
 
-## 2. Run it locally
+### Prerequisites
 
-You need **Python 3.10+**, **Node 18+** and a free **Groq API key** from <https://console.groq.com/keys>.
+| Tool | Version | Get it |
+|---|---|---|
+| Python | 3.10 or newer | <https://www.python.org> (Ubuntu/Debian: `sudo apt install python3 python3-venv`) |
+| Node.js | 18 or newer | <https://nodejs.org> or `nvm` |
+| Groq API key | free | <https://console.groq.com/keys> |
+| MongoDB Atlas | free M0 cluster | <https://cloud.mongodb.com> |
 
-### Backend (terminal 1)
+### 1. Create the database (MongoDB Atlas)
+
+1. Create a free **M0** cluster.
+2. **Database Access** → *Add New Database User*. Choose a username and password, with *Read and write to any database*.
+3. **Network Access** → *Add Current IP Address*.
+4. **Connect** → **Drivers and Client Libraries** → Driver **Python**, then copy the connection string. Replace `<db_password>` with your user's password. If the password contains `@ : / ? # %`, URL-encode it (for example `@` becomes `%40`).
+
+The app creates its database, collections and indexes automatically on first run.
+
+### 2. Run the backend
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env               # Windows: copy .env.example .env
+cp .env.example .env                 # Windows: copy .env.example .env
 ```
 
-Edit `backend/.env` and set:
+Edit `backend/.env`:
 
+```env
+GROQ_API_KEY=gsk_...
+MONGODB_URI=mongodb+srv://user:password@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+JWT_SECRET=<a long random string>
 ```
-GROQ_API_KEY=...
-MONGODB_URI=mongodb+srv://...      # from step 1
-JWT_SECRET=...                     # any long random string, see below
-```
 
-To generate a `JWT_SECRET`: `python -c "import secrets; print(secrets.token_urlsafe(48))"`
-
-Then start the server:
+Generate a secret with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open <http://localhost:8000/api/health>. You should see `"api_key_set": true` and `"database": "connected"`.
+✅ <http://localhost:8000/api/health> should show `"api_key_set": true` and `"database": "connected"`.
+📖 Interactive API docs: <http://localhost:8000/docs>
 
-### Frontend (terminal 2)
+### 3. Run the frontend (second terminal)
 
 ```bash
 cd frontend
@@ -89,74 +155,195 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>, create an account, and add a PDF.
+Open **<http://localhost:5173>**, create an account and add a PDF. 🎉
 
-### Tests
+### Day-to-day
 
 ```bash
-cd backend && pytest -q
+# terminal 1
+cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8000
+# terminal 2
+cd frontend && npm run dev
 ```
 
-The tests use a fake LLM and an in-memory MongoDB (`mongomock`), so they need no API key, Atlas cluster or internet connection.
+---
 
-## Configuration (`backend/.env`)
+## Configuration
 
-| Variable | Default | What it does |
+All backend settings live in `backend/.env`.
+
+| Variable | Default | Description |
 |---|---|---|
-| `GROQ_API_KEY` | — | Required. |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any chat model from <https://console.groq.com/docs/models>. |
-| `MONGODB_URI` | — | Required. Your Atlas connection string. |
+| `GROQ_API_KEY` | — | **Required.** Your Groq API key. |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any chat model from [Groq's model list](https://console.groq.com/docs/models). |
+| `MONGODB_URI` | — | **Required.** Atlas connection string. |
 | `MONGODB_DB` | `chat_with_pdf` | Database name. |
-| `JWT_SECRET` | — | Signs login tokens. **Set it.** Without it, a temporary secret is used and everyone is logged out whenever the server restarts. |
+| `JWT_SECRET` | — | **Set this.** Signs login tokens. If it's missing, a temporary secret is used and everyone is logged out on restart. |
 | `JWT_EXPIRE_DAYS` | `7` | How long a login lasts. |
-| `CORS_ORIGINS` | `http://localhost:5173` | Origins allowed to call the API (comma-separated). |
-| `MAX_FILE_MB` / `MAX_FILES_PER_SESSION` | `25` / `10` | Upload limits (the second is per chat). |
-| `CHUNK_CHARS` / `CHUNK_OVERLAP` / `TOP_K` | `1200` / `200` / `6` | Retrieval tuning. |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated origins allowed to call the API. |
+| `MAX_FILE_MB` | `25` | Maximum size of one PDF. |
+| `MAX_FILES_PER_SESSION` | `10` | Maximum PDFs per chat. |
+| `CHUNK_CHARS` / `CHUNK_OVERLAP` | `1200` / `200` | Chunk size and overlap, in characters. |
+| `TOP_K` | `6` | Passages sent to the model per question. |
 
-## What gets stored
+The frontend needs no configuration in development: Vite forwards `/api` to `localhost:8000`. For production builds, set `VITE_API_URL` in `frontend/.env`.
 
-| Collection | Contents |
+---
+
+## Project structure
+
+```
+chat-with-pdf/
+├── backend/
+│   ├── app/
+│   │   ├── main.py            # API routes and ownership checks
+│   │   ├── auth.py            # sign-up, login, bcrypt hashing, JWT
+│   │   ├── db.py              # MongoDB connection, indexes, GridFS file store
+│   │   ├── store.py           # loads a chat from the DB; caches its search index
+│   │   ├── services.py        # chat streaming, quiz and summary logic
+│   │   ├── retrieval.py       # BM25+ search, importance ranking, key concepts
+│   │   ├── pdf_processing.py  # text extraction and page-aware chunking
+│   │   ├── prompts.py         # every prompt, in one place
+│   │   ├── llm.py             # Groq client wrapper with friendly errors
+│   │   └── config.py          # settings from .env
+│   ├── tests/test_api.py      # end-to-end tests (fake LLM + in-memory MongoDB)
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx            # login gate, chat list, open chat
+│   │   ├── api.ts             # typed API client, token handling, NDJSON streaming
+│   │   ├── types.ts
+│   │   ├── styles.css         # light and dark themes from one set of tokens
+│   │   └── components/
+│   │       ├── AuthScreen.tsx     # log in / sign up
+│   │       ├── Sidebar.tsx        # chat history, account, theme
+│   │       ├── DocBar.tsx         # PDFs in the open chat
+│   │       ├── ChatPanel.tsx      # conversation and composer
+│   │       ├── QuizPanel.tsx      # quiz builder, quiz, past scores
+│   │       ├── SummaryPanel.tsx   # summaries and saved notes
+│   │       ├── PageViewer.tsx     # cited-page reader
+│   │       ├── Markdown.tsx       # citations and outside-knowledge rendering
+│   │       └── ThemeToggle.tsx
+│   ├── index.html
+│   └── package.json
+└── docs/screenshots/
+```
+
+---
+
+## API reference
+
+Every endpoint except health, sign-up and login needs an `Authorization: Bearer <token>` header. Users can only reach their own data; anything else returns `404`.
+
+<details>
+<summary><strong>Show all endpoints</strong></summary>
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Status of the model key and the database connection |
+| `POST` | `/api/auth/signup` | Create an account → `{ token, user }` |
+| `POST` | `/api/auth/login` | Log in → `{ token, user }` |
+| `GET` | `/api/auth/me` | Current user |
+| `GET` | `/api/chats` | List your chats (newest first) |
+| `POST` | `/api/chats` | Create a chat |
+| `GET` | `/api/chats/{id}` | Chat with its documents and messages |
+| `PATCH` | `/api/chats/{id}` | Rename |
+| `DELETE` | `/api/chats/{id}` | Delete the chat and everything in it |
+| `POST` | `/api/chats/{id}/documents` | Upload PDFs (multipart, field `files`) |
+| `DELETE` | `/api/chats/{id}/documents/{doc}` | Remove a PDF |
+| `GET` | `/api/chats/{id}/documents/{doc}/pages/{n}` | Text of page *n* |
+| `GET` | `/api/chats/{id}/documents/{doc}/file` | Download the original PDF |
+| `POST` | `/api/chats/{id}/messages` | Ask a question. Streams NDJSON events: `sources`, `token`…, `done` or `error` |
+| `DELETE` | `/api/chats/{id}/messages` | Clear the conversation |
+| `POST` | `/api/chats/{id}/quizzes` | Generate and save a quiz |
+| `GET` | `/api/chats/{id}/quizzes` | Past quizzes with scores |
+| `POST` | `/api/chats/{id}/quiz-memory/reset` | Allow previously asked questions again |
+| `GET` / `PATCH` / `DELETE` | `/api/quizzes/{id}` | Open, save answers (server scores them) or delete a quiz |
+| `POST` | `/api/chats/{id}/summaries` | Generate and save a summary or notes |
+| `GET` | `/api/chats/{id}/summaries` | Saved summaries |
+| `GET` / `DELETE` | `/api/summaries/{id}` | Open or delete a summary |
+
+</details>
+
+---
+
+## Data model
+
+| Collection | What it holds |
 |---|---|
-| `users` | email, name, bcrypt password hash (never the password itself), created date |
-| `chats` | title, owner, PDF count, timestamps, quiz memory (questions already asked, passages already used) |
-| `documents` | PDF name, page count and the extracted text of every page |
-| `pdfs.files` / `pdfs.chunks` | the original PDF files (GridFS), so you can download them again |
-| `messages` | every question and answer, with its sources, the outside-knowledge flag, and whether it errored or was stopped |
-| `quizzes` | questions, your answers, score, completed or not, settings, key concepts |
+| `users` | email (unique), name, **bcrypt hash** (never the password), created date |
+| `chats` | title, owner, PDF count, timestamps, quiz memory (questions asked, passages used) |
+| `documents` | file name, page count, extracted text of every page |
+| `pdfs.files` / `pdfs.chunks` | original PDF files (GridFS) |
+| `messages` | every question and answer with sources, outside-knowledge flag, error or stopped state |
+| `quizzes` | questions, your answers, score, completion, settings, key concepts |
 | `summaries` | generated summaries and notes, with the PDFs they cover |
 
-Every request checks that the chat, quiz or summary belongs to the logged-in user, so users can only see their own data. Deleting a chat deletes its PDFs, messages, quizzes and notes.
+Deleting a chat removes its PDFs, messages, quizzes and summaries. The free Atlas tier (512 MB) holds a few hundred typical PDFs.
 
-Atlas's free M0 tier holds 512 MB, which is roughly a few hundred typical PDFs, depending on their size.
+---
 
-## How it works
+## Testing
 
-1. **Upload**: `pypdf` extracts text page by page. The original file goes to GridFS and the page texts go to `documents`. Each page is split into overlapping ~1,200-character chunks that never cross page boundaries, so every chunk maps to exactly one page for citations. Chunks are rebuilt in memory when a chat is opened and cached until its PDFs change.
-2. **Retrieve**: questions are matched against chunks with BM25+ keyword search (Groq has no embeddings API, and BM25 needs no model download). Short follow-ups like "why?" borrow words from your previous question.
-3. **Answer**: the best chunks go to Groq as numbered sources, together with the last few messages of the saved conversation. The prompt requires a citation for every claim, and allows outside knowledge only as a last resort, in a paragraph that starts with **Outside knowledge:**. The answer streams back token by token and is saved when it finishes, or when you press Stop.
-4. **Quiz**: *Most important* ranks passages by recurring concepts (terms on several pages, ignoring headers and footers) and emphasis cues ("is defined as", "important", "types of"), and always includes the best passages not used yet. Earlier questions are sent with an instruction not to repeat them. Answers are saved as you click, so the score is kept even if you leave halfway.
-5. **Summaries**: pages are grouped into sections. Each section is summarized, then the notes are combined. Very long documents are sampled evenly to stay within Groq's rate limits, and the app tells you when that happens.
+```bash
+cd backend
+pytest -q
+```
+
+The suite runs end to end against the real FastAPI app, with a **fake LLM** and an **in-memory MongoDB** (`mongomock`), so it needs no API key, cluster or internet. It covers sign-up and login rules, password hashing, data isolation between users, saved and reloaded chat history, citations, PDF download, quiz scoring, non-repeating quizzes, "most important" ranking, summaries, deletion cascades, and clear errors when configuration is missing.
+
+Type-check and build the frontend with:
+
+```bash
+cd frontend && npm run build
+```
+
+---
 
 ## Troubleshooting
 
-- **`/api/health` shows `"database": "error: ServerSelectionTimeoutError"`**: Atlas can't be reached. Check *Network Access* allows your current IP (it changes on many home connections), and that the username and password in `MONGODB_URI` are right.
-- **"MONGODB_URI is not set"**: the key is missing from `backend/.env`, or the server wasn't restarted after you edited it.
-- **Everyone gets logged out after a restart**: set `JWT_SECRET` in `.env`.
-- **Scanned PDFs** (images with no text layer) are rejected. Run OCR on them first (for example `ocrmypdf in.pdf out.pdf`).
+| Symptom | Fix |
+|---|---|
+| `"database": "error: ServerSelectionTimeoutError"` | Atlas can't be reached. Add your current IP under **Network Access** (home IPs change). |
+| `"database": "error: OperationFailure"` | Wrong username or password in `MONGODB_URI`, or `<db_password>` was left in. |
+| `"database": "not configured"` | `MONGODB_URI` is missing from `backend/.env`, or the server wasn't restarted after editing it. |
+| "Can't reach the backend" in the browser | The backend isn't running on port 8000. |
+| Everyone is logged out after a restart | Set `JWT_SECRET` in `.env`. |
+| "Groq rate limit reached" | The free tier limits tokens per minute. Wait a moment, ask for fewer quiz questions, or lower `TOP_K`. |
+| "No text could be extracted" | The PDF is scanned images. Run OCR first: `ocrmypdf in.pdf out.pdf`. |
+| `ensurepip is not available` (Linux) | `sudo apt install python3-venv` |
+| `Address already in use` | An old server is still running: `pkill -f uvicorn` |
 
-## Before putting it on the internet
+---
 
-This is ready for personal use or a small group. For a public deployment, also:
+## Deploying
 
-- serve the API over **HTTPS** and set `CORS_ORIGINS` to your real frontend URL;
-- add **rate limiting** on `/api/auth/login` and `/api/auth/signup` (for example with `slowapi`);
-- consider **email verification** and **password reset**, which aren't included;
-- restrict Atlas *Network Access* to your server's IP.
+The app is ready for personal use or a small group. Before opening it to the public:
 
-## Production build
+- [ ] Serve the API over **HTTPS**, and set `CORS_ORIGINS` to your frontend's URL
+- [ ] Set a strong `JWT_SECRET` and keep `.env` out of version control (it's already in `.gitignore`)
+- [ ] Add **rate limiting** to `/api/auth/login` and `/api/auth/signup` (for example `slowapi`)
+- [ ] Restrict Atlas **Network Access** to your server's IP
+- [ ] Consider **email verification** and **password reset**, which aren't included yet
 
-```bash
-cd frontend && npm run build      # outputs frontend/dist
-```
+Build the frontend with `npm run build` and serve `frontend/dist` from any static host. Set `VITE_API_URL` to the backend URL before building. Run the backend with, for example, `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2` behind a reverse proxy.
 
-Serve `frontend/dist` from any static host. Set `VITE_API_URL` to the backend's URL before building.
+---
+
+## Roadmap
+
+- [ ] Written exam questions with model answers
+- [ ] A progress page with quiz scores across all chats
+- [ ] Semantic (meaning-based) search alongside BM25
+- [ ] OCR for scanned PDFs
+- [ ] Password reset and email verification
+- [ ] Flashcards with spaced repetition
+
+---
+
+<div align="center">
+
+Built with FastAPI, React and Groq. Questions or ideas? Open an issue.
+
+</div>
