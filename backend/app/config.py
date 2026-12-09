@@ -7,8 +7,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
-    cors_origins: str = "http://localhost:5173,https://margo-aiagent.vercel.app"
+    groq_model: str = "openai/gpt-oss-120b"
+    cors_origins: str = "https://margo-aiagent.vercel.app,http://localhost:5173"
 
     mongodb_uri: str = ""
     mongodb_db: str = "margo"
