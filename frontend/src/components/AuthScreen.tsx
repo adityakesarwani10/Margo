@@ -35,7 +35,7 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
       <div className="auth-top">
         <div className="brand">
           <Logo />
-          <h1>chat-with-pdf</h1>
+          <h1>margo</h1>
         </div>
         <ThemeToggle compact />
       </div>

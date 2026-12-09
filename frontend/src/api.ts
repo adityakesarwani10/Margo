@@ -3,7 +3,7 @@ import type {
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
-const TOKEN_KEY = "chat-with-pdf-token";
+const TOKEN_KEY = "margo-token";
 
 let token: string | null = (() => {
   try {

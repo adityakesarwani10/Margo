@@ -37,7 +37,7 @@ export default function Sidebar({ user, chats, currentId, loading, onSelect, onN
       <div className="brand">
         <Logo />
         <div>
-          <h1>chat-with-pdf</h1>
+          <h1>margo</h1>
           <p>Ask, quiz and summarize your documents</p>
         </div>
       </div>

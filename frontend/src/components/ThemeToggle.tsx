@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 type Theme = "light" | "dark";
-const KEY = "chat-with-pdf-theme";
+const KEY = "margo-theme";
 
 function current(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
