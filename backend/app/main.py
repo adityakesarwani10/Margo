@@ -18,7 +18,7 @@ from .pdf_processing import PdfError, extract_pages
 from .store import cache, load_session
 
 settings = get_settings()
-app = FastAPI(title="chat-with-pdf API", version="2.0.0")
+app = FastAPI(title="margo API", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

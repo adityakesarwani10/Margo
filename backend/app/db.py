@@ -31,7 +31,7 @@ def get_db() -> Database:
                         "MONGODB_URI is not set. Add your MongoDB Atlas connection string to backend/.env."
                     )
                 client = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000, tz_aware=True,
-                                     appname="chat-with-pdf")
+                                     appname="margo")
                 db = client[s.mongodb_db]
                 ensure_indexes(db)
                 _db = db

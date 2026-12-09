@@ -17,7 +17,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from . import db
 from .config import get_settings
 
-log = logging.getLogger("chat-with-pdf")
+log = logging.getLogger("margo")
 _bearer = HTTPBearer(auto_error=False)
 _fallback_secret: str | None = None
 

@@ -8,10 +8,10 @@ class Settings(BaseSettings):
 
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,https://margo-aiagent.vercel.app"
 
     mongodb_uri: str = ""
-    mongodb_db: str = "chat_with_pdf"
+    mongodb_db: str = "margo"
     jwt_secret: str = ""
     jwt_expire_days: int = 7
 
