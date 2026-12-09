@@ -16,9 +16,22 @@ from .config import get_settings
 from .llm import LLM, LLMError, get_llm
 from .pdf_processing import PdfError, extract_pages
 from .store import cache, load_session
+from contextlib import asynccontextmanager
+from . import keepalive
 
 settings = get_settings()
-app = FastAPI(title="margo API", version="2.0.0")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Keep the server awake on Render's free tier (pings /api/ping every 10 minutes).
+    stop = keepalive.start()
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="margo API", version="2.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -145,6 +158,12 @@ class SummaryRequest(BaseModel):
 
 
 # ---------------------------------------------------------------- health + auth
+
+@app.api_route("/api/ping", methods=["GET", "HEAD"])
+def ping():
+    """Tiny, database-free endpoint for keep-alive pings and uptime monitors."""
+    return {"ok": True}
+
 
 @app.get("/api/health")
 def health():
