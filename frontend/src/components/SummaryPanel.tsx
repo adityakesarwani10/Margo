@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import Icon from "./Icon";
 import type { Summary, SummaryMeta } from "../types";
 import { dateTime } from "../time";
 import Markdown from "./Markdown";
@@ -62,7 +63,13 @@ export default function SummaryPanel({ chatId, hasDocs, blocked, docIds }: { cha
   return (
     <div className="scroll">
       <section className="card settings">
-        <h2>Summaries & notes</h2>
+        <div className="card-head">
+          <span className="tile"><Icon name="notes" size={22} /></span>
+          <div>
+            <h2>Summaries & notes</h2>
+            <p className="muted">Turn long PDFs into something you can revise.</p>
+          </div>
+        </div>
         <div className="modes">
           {MODES.map((m) => (
             <button key={m.id} className={`mode ${mode === m.id ? "on" : ""}`} onClick={() => setMode(m.id)}>

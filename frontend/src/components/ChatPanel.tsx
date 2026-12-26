@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { ChatMessage, PageRef } from "../types";
 import Markdown from "./Markdown";
+import Icon, { type IconName } from "./Icon";
 
 interface Props {
   chatId: string;
@@ -13,10 +14,10 @@ interface Props {
   onOpenPage: (p: PageRef) => void;
 }
 
-const STARTERS = [
-  "What is this document about?",
-  "List the key terms and what they mean",
-  "What are the main conclusions?",
+const STARTERS: { icon: IconName; text: string }[] = [
+  { icon: "spark", text: "What is this document about?" },
+  { icon: "notes", text: "List the key terms and what they mean" },
+  { icon: "quiz", text: "What are the main conclusions?" },
 ];
 
 export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs, blocked, docIds, onOpenPage }: Props) {
@@ -75,6 +76,7 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
       <div className="messages">
         {messages.length === 0 && (
           <div className="empty">
+            <span className="tile big"><Icon name="chat" size={28} /></span>
             <h2>{hasDocs ? "Ask anything about your PDFs" : "Add a PDF to get started"}</h2>
             <p>
               Answers come from your documents with page citations. Outside knowledge is only used when your PDFs can't
@@ -83,8 +85,9 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
             {hasDocs && (
               <div className="starters">
                 {STARTERS.map((s) => (
-                  <button key={s} onClick={() => ask(s)} disabled={!!blocked}>
-                    {s}
+                  <button key={s.text} onClick={() => ask(s.text)} disabled={!!blocked}>
+                    <Icon name={s.icon} />
+                    {s.text}
                   </button>
                 ))}
               </div>
@@ -99,6 +102,8 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
             </div>
           ) : (
             <div key={i} className="msg bot">
+              <span className="botmark"><Icon name="spark" size={16} /></span>
+              <div className="bubble">
               {m.pending && !m.content && <span className="typing"><i /><i /><i /></span>}
               {m.content && (
                 <Markdown text={m.content} sources={m.sources ?? undefined} onCite={(s) => onOpenPage(s)} />
@@ -125,6 +130,7 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
                   </ul>
                 </details>
               )}
+              </div>
             </div>
           ),
         )}
@@ -176,7 +182,7 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
             </button>
           ) : (
             <button type="submit" className="primary" disabled={!input.trim() || !hasDocs || !!blocked} title={blocked ?? undefined}>
-              {blocked ? "Please wait…" : "Send"}
+              {blocked ? "Please wait…" : <>Send <Icon name="send" size={15} /></>}
             </button>
           )}
         </div>
