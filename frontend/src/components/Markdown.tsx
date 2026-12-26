@@ -14,7 +14,7 @@ function hastText(node: unknown): string {
 
 /** Renders model Markdown. [n] citations become clickable chips; outside-knowledge paragraphs become a callout. */
 export default function Markdown({ text, sources, onCite }: { text: string; sources?: Source[]; onCite?: (s: Source) => void }) {
-  let prepared = text.replace(/\[(\d{1,2})\](?!\()/g, (m, n) =>
+  let prepared = text.replace(/【(\d{1,2})(?:†[^】]*)?】/g, "[$1]").replace(/\[(\d{1,2})\](?!\()/g, (m, n) =>
     sources?.some((s) => s.id === Number(n)) ? `[${n}](#cite-${n})` : m,
   );
   prepared = prepared
