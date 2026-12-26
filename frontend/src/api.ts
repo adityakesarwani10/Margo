@@ -99,6 +99,8 @@ export const api = {
       (r) => r.json() as Promise<{ added: DocInfo[]; errors: { name: string; error: string }[]; chat: ChatSummary }>,
     );
   },
+  retryOcr: (chatId: string, docId: string) =>
+    send<{ ok: boolean }>("POST", `/api/chats/${chatId}/documents/${docId}/ocr`),
   deleteDocument: (chatId: string, docId: string) =>
     send<{ ok: boolean }>("DELETE", `/api/chats/${chatId}/documents/${docId}`),
   getPage: (chatId: string, docId: string, page: number) =>

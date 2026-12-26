@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    groq_vision_model: str = "qwen/qwen3.8-27b"  # reads scanned pages
+    max_ocr_pages: int = 100  # per PDF
     cors_origins: str = "https://margo-aiagent.vercel.app,http://localhost:5173"
 
     mongodb_uri: str = ""

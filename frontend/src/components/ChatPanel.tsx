@@ -8,6 +8,7 @@ interface Props {
   initialMessages: ChatMessage[];
   onActivity: () => void;
   hasDocs: boolean;
+  blocked: string | null; // why questions can't be sent yet
   docIds?: string[];
   onOpenPage: (p: PageRef) => void;
 }
@@ -18,7 +19,7 @@ const STARTERS = [
   "What are the main conclusions?",
 ];
 
-export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs, docIds, onOpenPage }: Props) {
+export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs, blocked, docIds, onOpenPage }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [confirmClear, setConfirmClear] = useState(false);
   const [input, setInput] = useState("");
@@ -36,7 +37,7 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
 
   async function ask(text: string) {
     const q = text.trim();
-    if (!q || streaming || !hasDocs) return;
+    if (!q || streaming || !hasDocs || blocked) return;
     setInput("");
     setStreaming(true);
     setMessages((ms) => [...ms, { role: "user", content: q }, { role: "assistant", content: "", pending: true }]);
@@ -82,7 +83,7 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
             {hasDocs && (
               <div className="starters">
                 {STARTERS.map((s) => (
-                  <button key={s} onClick={() => ask(s)}>
+                  <button key={s} onClick={() => ask(s)} disabled={!!blocked}>
                     {s}
                   </button>
                 ))}
@@ -139,7 +140,7 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
       >
         <textarea
           value={input}
-          placeholder={hasDocs ? "Ask a question about your PDFs…" : "Upload a PDF first"}
+          placeholder={blocked ?? (hasDocs ? "Ask a question about your PDFs…" : "Upload a PDF first")}
           disabled={!hasDocs}
           rows={2}
           onChange={(e) => setInput(e.target.value)}
@@ -174,8 +175,8 @@ export default function ChatPanel({ chatId, initialMessages, onActivity, hasDocs
               Stop
             </button>
           ) : (
-            <button type="submit" className="primary" disabled={!input.trim() || !hasDocs}>
-              Send
+            <button type="submit" className="primary" disabled={!input.trim() || !hasDocs || !!blocked} title={blocked ?? undefined}>
+              {blocked ? "Please wait…" : "Send"}
             </button>
           )}
         </div>

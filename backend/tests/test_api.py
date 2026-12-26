@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from app import db, main  # noqa: E402
+from app import db, main, ocr  # noqa: E402
 from app.store import cache  # noqa: E402
 
 
@@ -313,3 +313,46 @@ def test_missing_groq_key_gives_503(client, monkeypatch):
     cid = new_chat(client, h)
     r = client.post(f"/api/chats/{cid}/summaries", headers=h, json={})
     assert r.status_code == 503 and "GROQ_API_KEY" in r.json()["detail"]
+
+
+def make_scanned_pdf(pages: int) -> bytes:
+    """Pages that are only a picture, like a scan."""
+    from PIL import Image
+
+    imgs = [Image.new("RGB", (200, 260), "white") for _ in range(pages)]
+    buf = io.BytesIO()
+    imgs[0].save(buf, "PDF", save_all=True, append_images=imgs[1:])
+    return buf.getvalue()
+
+
+def test_scanned_pdf_is_read_in_the_background(client, monkeypatch):
+    queued = []
+    monkeypatch.setattr(ocr, "enqueue", queued.append)  # run the job by hand
+    h = signup(client)
+    cid = new_chat(client, h)
+    doc = upload(client, h, cid, [("scan.pdf", make_scanned_pdf(2))]).json()["added"][0]
+    assert doc["ocr_pending"] == doc["ocr_total"] == 2 and queued == [doc["id"]]
+    assert client.post(f"/api/chats/{cid}/messages", headers=h, json={"message": "chlorophyll"}).status_code == 409
+
+    replies = iter(["Chlorophyll absorbs light in plants."])
+
+    def read_once(_jpeg):
+        try:
+            return next(replies)
+        except StopIteration:
+            raise ocr.OcrError("Groq rate limit reached. Try again later.") from None
+
+    monkeypatch.setattr(ocr, "read_image", read_once)
+    ocr.process(doc["id"])
+    got = client.get(f"/api/chats/{cid}", headers=h).json()["documents"][0]
+    assert got["ocr_pending"] == 1 and "rate limit" in got["ocr_error"]
+    ev = events(client.post(f"/api/chats/{cid}/messages", headers=h, json={"message": "chlorophyll"}))
+    assert ev[0]["sources"][0]["page"] == 1  # pages read so far are already searchable
+
+    monkeypatch.setattr(ocr, "read_image", lambda _jpeg: "The Roman Empire fell in 476 AD.")
+    assert client.post(f"/api/chats/{cid}/documents/{doc['id']}/ocr", headers=h).status_code == 200
+    ocr.process(doc["id"])
+    got = client.get(f"/api/chats/{cid}", headers=h).json()["documents"][0]
+    assert got["ocr_pending"] == 0 and got["ocr_error"] is None
+    ev = events(client.post(f"/api/chats/{cid}/messages", headers=h, json={"message": "Roman Empire"}))
+    assert ev[0]["sources"][0]["page"] == 2

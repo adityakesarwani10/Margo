@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 
-from . import auth, db, services
+from . import auth, db, ocr, services
 from .config import get_settings
 from .llm import LLM, LLMError, get_llm
 from .pdf_processing import PdfError, extract_pages
@@ -65,7 +65,15 @@ def public_chat(c: dict) -> dict:
 def public_doc(d: dict) -> dict:
     return {"id": d["_id"], "name": d["name"], "num_pages": d["num_pages"], "num_chars": d["num_chars"],
             "size_bytes": d.get("size_bytes"), "has_file": bool(d.get("file_id")),
-            "created_at": db.iso(d["created_at"])}
+            "ocr_pending": len(d.get("ocr_pending", [])), "ocr_total": d.get("ocr_total", 0),
+            "ocr_error": d.get("ocr_error"), "created_at": db.iso(d["created_at"])}
+
+
+def require_text(session, doc_ids: list[str] | None) -> None:
+    """Refuse politely while the chosen PDFs are scans with nothing read yet."""
+    docs = [d for d in session.documents.values() if not doc_ids or d.id in doc_ids]
+    if docs and not any(d.chunks for d in docs):
+        raise HTTPException(409, "No text yet. If scanned pages are still being read, try again in a minute.")
 
 
 def public_message(m: dict) -> dict:
@@ -199,6 +207,10 @@ def get_chat(chat_id: str, user: dict = User):
     chat = own_chat(chat_id, user)
     database = db.get_db()
     docs = database.documents.find({"chat_id": chat_id}, {"pages": 0}).sort("created_at", 1)
+    docs = list(docs)
+    for d in docs:  # resume OCR that a server restart interrupted
+        if d.get("ocr_pending") and not d.get("ocr_error"):
+            ocr.enqueue(d["_id"])
     msgs = database.messages.find({"chat_id": chat_id}).sort("created_at", 1)
     return {**public_chat(chat), "documents": [public_doc(d) for d in docs],
             "messages": [public_message(m) for m in msgs],
@@ -261,6 +273,11 @@ async def upload_documents(chat_id: str, files: list[UploadFile] = File(...), us
         except PdfError as exc:
             errors.append({"name": name, "error": str(exc)})
             continue
+        scanned = [p.number for p in pages if p.scanned]
+        if len(scanned) > settings.max_ocr_pages:
+            errors.append({"name": name, "error": f"Too many scanned pages ({len(scanned)}). "
+                                                  f"The limit is {settings.max_ocr_pages}."})
+            continue
         num_chars = sum(len(p.text) for p in pages)
         if num_chars > MAX_TEXT_CHARS:
             errors.append({"name": name, "error": "This PDF has too much text to store. Split it into smaller files."})
@@ -269,8 +286,11 @@ async def upload_documents(chat_id: str, files: list[UploadFile] = File(...), us
         file_id = db.files().put(name, data, {"user_id": user["_id"], "chat_id": chat_id})
         doc = {"_id": uuid.uuid4().hex[:12], "user_id": user["_id"], "chat_id": chat_id, "name": name,
                "num_pages": len(pages), "num_chars": num_chars, "size_bytes": len(data), "file_id": file_id,
-               "pages": [p.text for p in pages], "created_at": db.now()}
+               "pages": [p.text for p in pages], "ocr_pending": scanned, "ocr_total": len(scanned),
+               "created_at": db.now()}
         database.documents.insert_one(doc)
+        if scanned:
+            ocr.enqueue(doc["_id"])
         count += 1
         added.append(public_doc(doc))
 
@@ -282,6 +302,17 @@ async def upload_documents(chat_id: str, files: list[UploadFile] = File(...), us
     if not added and errors:
         raise HTTPException(400, {"message": "No PDFs could be added.", "errors": errors})
     return {"added": added, "errors": errors, "chat": public_chat(database.chats.find_one({"_id": chat_id}))}
+
+
+@app.post("/api/chats/{chat_id}/documents/{doc_id}/ocr")
+def retry_ocr(chat_id: str, doc_id: str, user: dict = User):
+    own_chat(chat_id, user)
+    database = db.get_db()
+    if not database.documents.find_one({"_id": doc_id, "chat_id": chat_id}, {"_id": 1}):
+        raise HTTPException(404, "Document not found.")
+    database.documents.update_one({"_id": doc_id}, {"$unset": {"ocr_error": ""}})
+    ocr.enqueue(doc_id)
+    return {"ok": True}
 
 
 @app.delete("/api/chats/{chat_id}/documents/{doc_id}")
@@ -326,6 +357,7 @@ def send_message(chat_id: str, req: ChatRequest, user: dict = User, llm: LLM = D
     session = load_session(chat)
     if not session.documents:
         raise HTTPException(400, "Add at least one PDF to this chat first.")
+    require_text(session, req.doc_ids)
     question = req.message.strip()
     database = db.get_db()
 
@@ -376,6 +408,7 @@ def clear_messages(chat_id: str, user: dict = User):
 def create_quiz(chat_id: str, req: QuizRequest, user: dict = User, llm: LLM = Depends(llm_dep)):
     chat = own_chat(chat_id, user)
     session = load_session(chat)
+    require_text(session, req.doc_ids)
     try:
         result = services.make_quiz(session, llm, req.num_questions, req.difficulty, req.topic, req.doc_ids,
                                     focus=req.focus, avoid_repeats=req.avoid_repeats)
@@ -449,6 +482,7 @@ def delete_quiz(quiz_id: str, user: dict = User):
 def create_summary(chat_id: str, req: SummaryRequest, user: dict = User, llm: LLM = Depends(llm_dep)):
     chat = own_chat(chat_id, user)
     session = load_session(chat)
+    require_text(session, req.doc_ids)
     try:
         result = services.make_summary(session, llm, req.mode, req.doc_ids)
     except LLMError as exc:

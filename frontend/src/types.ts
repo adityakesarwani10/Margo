@@ -20,6 +20,9 @@ export interface DocInfo {
   num_chars: number;
   size_bytes: number | null;
   has_file: boolean;
+  ocr_pending: number; // scanned pages still to be read
+  ocr_total: number;
+  ocr_error: string | null;
   created_at: string;
 }
 

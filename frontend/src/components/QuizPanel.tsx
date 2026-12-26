@@ -6,12 +6,13 @@ import { dateTime } from "../time";
 interface Props {
   chatId: string;
   hasDocs: boolean;
+  blocked: string | null;
   docIds?: string[];
   initialAsked: number;
   onOpenPage: (p: PageRef) => void;
 }
 
-export default function QuizPanel({ chatId, hasDocs, docIds, initialAsked, onOpenPage }: Props) {
+export default function QuizPanel({ chatId, hasDocs, blocked, docIds, initialAsked, onOpenPage }: Props) {
   const [num, setNum] = useState(5);
   const [difficulty, setDifficulty] = useState("medium");
   const [topic, setTopic] = useState("");
@@ -119,10 +120,11 @@ export default function QuizPanel({ chatId, hasDocs, docIds, initialAsked, onOpe
             <input value={topic} placeholder="e.g. chapter 3, photosynthesis…" onChange={(e) => setTopic(e.target.value)} />
           </label>
         </div>
-        <button className="primary" disabled={!hasDocs || loading} onClick={generate}>
+        <button className="primary" disabled={!hasDocs || loading || !!blocked} onClick={generate}>
           {loading ? "Writing questions…" : quiz ? "New quiz" : "Generate quiz"}
         </button>
         {!hasDocs && <p className="muted">Add a PDF to this chat first.</p>}
+        {hasDocs && blocked && <p className="muted">{blocked}</p>}
         {askedSoFar > 0 && (
           <p className="muted memory">
             New quizzes won't repeat the {askedSoFar} question{askedSoFar > 1 ? "s" : ""} you've already had in this chat.{" "}
@@ -199,7 +201,7 @@ export default function QuizPanel({ chatId, hasDocs, docIds, initialAsked, onOpe
               </p>
               <div className="row">
                 <button className="ghost" onClick={() => saveAnswers(quiz.questions.map(() => null))}>Retry this quiz</button>
-                <button className="primary" onClick={generate} disabled={loading}>New quiz</button>
+                <button className="primary" onClick={generate} disabled={loading || !!blocked}>New quiz</button>
               </div>
             </section>
           )}

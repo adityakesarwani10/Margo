@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from pypdf import PdfReader
 
 
+MIN_PAGE_CHARS = 25  # less than this on a page with an image means it is a scan
+
+
 class PdfError(ValueError):
     pass
 
@@ -17,6 +20,7 @@ class PdfError(ValueError):
 class Page:
     number: int  # 1-based
     text: str
+    scanned: bool = False  # an image with no usable text layer; needs OCR
 
 
 @dataclass
@@ -36,6 +40,14 @@ def _clean(text: str) -> str:
     return text.strip()
 
 
+def _has_xobject(page) -> bool:
+    """True if the page draws an image (directly or inside a form)."""
+    try:
+        return bool(page["/Resources"].get_object()["/XObject"].get_object())
+    except KeyError:
+        return False
+
+
 def extract_pages(data: bytes) -> list[Page]:
     try:
         reader = PdfReader(io.BytesIO(data))
@@ -44,7 +56,10 @@ def extract_pages(data: bytes) -> list[Page]:
                 reader.decrypt("")
             except Exception as exc:  # noqa: BLE001
                 raise PdfError("This PDF is password-protected.") from exc
-        pages = [Page(i + 1, _clean(p.extract_text() or "")) for i, p in enumerate(reader.pages)]
+        pages = []
+        for i, p in enumerate(reader.pages):
+            text = _clean(p.extract_text() or "")
+            pages.append(Page(i + 1, text, scanned=len(text) < MIN_PAGE_CHARS and _has_xobject(p)))
     except PdfError:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -52,10 +67,8 @@ def extract_pages(data: bytes) -> list[Page]:
 
     if not pages:
         raise PdfError("The PDF has no pages.")
-    if not any(p.text for p in pages):
-        raise PdfError(
-            "No text could be extracted. The PDF is probably scanned images; run OCR on it first."
-        )
+    if not any(p.text or p.scanned for p in pages):
+        raise PdfError("This PDF has no text or images to read.")
     return pages
 
 

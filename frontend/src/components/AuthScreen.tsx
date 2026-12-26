@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { User } from "../types";
 import ThemeToggle from "./ThemeToggle";
 import Logo from "./Logo";
+
+const FEATURES = ["Answers with page citations", "Quizzes that keep score", "Summaries and study notes", "Reads scanned PDFs"];
 
 export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, user: User) => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -13,6 +15,14 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const signup = mode === "signup";
+  const [slow, setSlow] = useState(false);
+
+  // A sleeping free-tier server takes a while to wake; say so instead of looking stuck.
+  useEffect(() => {
+    if (!busy) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,8 +51,11 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
       </div>
 
       <div className="auth-body">
-        <section className="auth-pitch" aria-hidden>
-          <div className="sheet">
+        <section className="auth-pitch">
+          <h2>
+            Your PDFs, your questions, your quiz scores.
+          </h2>
+          <div className="sheet" aria-hidden>
             <p className="sheet-line">Chapter 4: Cell transport</p>
             <p>
               <mark>Osmosis is the movement of water</mark> across a partially permeable membrane, from a dilute
@@ -59,12 +72,15 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
               </span>
             </div>
           </div>
-          <h2>Your PDFs, your questions, your quiz scores. All saved.</h2>
-          <p>Log in to pick up any chat where you left it.</p>
+          <ul className="features">
+            {FEATURES.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
         </section>
 
-        <form className="auth-card" onSubmit={submit} noValidate>
-          <h2>{signup ? "Create your account" : "Log in"}</h2>
+        <form className="auth-card" onSubmit={submit}>
+          <h2>{signup ? "Create your account" : "Welcome back"}</h2>
           <p className="muted">
             {signup ? "Already have an account?" : "New here?"}{" "}
             <button type="button" className="link" onClick={() => { setMode(signup ? "login" : "signup"); setError(null); }}>
@@ -80,7 +96,7 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
           )}
           <label>
             Email
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" autoFocus />
           </label>
           <label>
             Password
@@ -102,9 +118,10 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
 
           {error && <p className="notice error" role="alert">{error}</p>}
 
-          <button className="primary wide" type="submit" disabled={busy || !email || !password}>
+          <button className="primary wide" type="submit" disabled={busy}>
             {busy ? (signup ? "Creating account…" : "Logging in…") : signup ? "Create account" : "Log in"}
           </button>
+          {slow && <p className="muted waking" role="status">Waking the server. The first request can take up to a minute.</p>}
         </form>
       </div>
     </div>
