@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import Icon from "./Icon";
 import type { PageRef, Quiz, QuizMeta } from "../types";
 import { dateTime } from "../time";
 
@@ -87,7 +88,13 @@ export default function QuizPanel({ chatId, hasDocs, blocked, docIds, initialAsk
     <div className="scroll">
       <div ref={top} />
       <section className="card settings">
-        <h2>Make a quiz</h2>
+        <div className="card-head">
+          <span className="tile"><Icon name="quiz" size={22} /></span>
+          <div>
+            <h2>Make a quiz</h2>
+            <p className="muted">Test yourself on what matters in your PDFs.</p>
+          </div>
+        </div>
         <div className="focus">
           <button className={`mode ${focus === "important" ? "on" : ""}`} onClick={() => setFocus("important")}>
             <strong>Most important</strong>

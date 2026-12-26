@@ -8,6 +8,7 @@ import ChatPanel from "./components/ChatPanel";
 import QuizPanel from "./components/QuizPanel";
 import SummaryPanel from "./components/SummaryPanel";
 import PageViewer from "./components/PageViewer";
+import Icon, { type IconName } from "./components/Icon";
 import ReadingStatus from "./components/ReadingStatus";
 
 export default function App() {
@@ -55,10 +56,16 @@ export default function App() {
 }
 
 type Tab = "chat" | "quiz" | "summary";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "chat", label: "Chat" },
-  { id: "quiz", label: "Quiz" },
-  { id: "summary", label: "Summary & notes" },
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: "chat", label: "Chat", icon: "chat" },
+  { id: "quiz", label: "Quiz", icon: "quiz" },
+  { id: "summary", label: "Summary & notes", icon: "notes" },
+];
+
+const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
+  { icon: "chat", title: "Ask", text: "Answers that cite the exact page." },
+  { icon: "quiz", title: "Practise", text: "Quizzes that remember what you've seen." },
+  { icon: "notes", title: "Revise", text: "Summaries, key points and study notes." },
 ];
 
 const chatIdFromHash = () => location.hash.match(/^#\/c\/([\w-]+)/)?.[1] ?? null;
@@ -251,20 +258,33 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
       >
         {!currentId && (
           <div className="landing">
-            <h2>Hi {user.name}. What are we reading today?</h2>
+            <span className="eyebrow"><Icon name="spark" size={14} /> Your study space</span>
+            <h2>
+              Hi <span className="gradtext">{user.name}</span>, what are we reading today?
+            </h2>
             <p>Add one or more PDFs to start a new chat. It's saved automatically, so you can come back to it any time.</p>
             <button className={`dropzone ${uploading ? "busy" : ""}`} onClick={() => landingInput.current?.click()} disabled={uploading}>
               {uploading ? (
                 <ReadingStatus docs={[]} uploading />
               ) : (
                 <>
+                  <span className="dropicon"><Icon name="upload" size={28} /></span>
                   <strong>Add PDFs</strong>
-                  <span>Drop files here or click to browse</span>
+                  <span>Drop files here or click to browse. Scanned pages work too.</span>
                 </>
               )}
             </button>
             <input ref={landingInput} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
             {uploadMsg && <p className="notice error">{uploadMsg}</p>}
+            <ul className="highlights">
+              {HIGHLIGHTS.map((h) => (
+                <li key={h.title}>
+                  <span className="tile"><Icon name={h.icon} /></span>
+                  <strong>{h.title}</strong>
+                  <span>{h.text}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -297,6 +317,7 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
               <nav className="tabs" role="tablist">
                 {TABS.map((t) => (
                   <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "tab active" : "tab"} onClick={() => setTab(t.id)}>
+                    <Icon name={t.icon} size={16} />
                     {t.label}
                   </button>
                 ))}

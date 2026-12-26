@@ -3,8 +3,14 @@ import { api } from "../api";
 import type { User } from "../types";
 import ThemeToggle from "./ThemeToggle";
 import Logo from "./Logo";
+import Icon, { type IconName } from "./Icon";
 
-const FEATURES = ["Answers with page citations", "Quizzes that keep score", "Summaries and study notes", "Reads scanned PDFs"];
+const FEATURES: { icon: IconName; text: string }[] = [
+  { icon: "chat", text: "Answers with page citations" },
+  { icon: "quiz", text: "Quizzes that keep score" },
+  { icon: "notes", text: "Summaries and study notes" },
+  { icon: "scan", text: "Reads scanned PDFs" },
+];
 
 export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, user: User) => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -42,16 +48,11 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
 
   return (
     <div className="auth">
-      <div className="auth-top">
-        <div className="brand">
-          <Logo />
-          <h1>margo</h1>
-        </div>
-        <ThemeToggle compact />
-      </div>
-
-      <div className="auth-body">
         <section className="auth-pitch">
+          <div className="brand">
+            <Logo />
+            <h1>margo</h1>
+          </div>
           <h2>
             Your PDFs, your questions, your quiz scores.
           </h2>
@@ -74,56 +75,63 @@ export default function AuthScreen({ onAuthed }: { onAuthed: (token: string, use
           </div>
           <ul className="features">
             {FEATURES.map((f) => (
-              <li key={f}>{f}</li>
+              <li key={f.text}>
+                <Icon name={f.icon} size={16} />
+                {f.text}
+              </li>
             ))}
           </ul>
         </section>
 
-        <form className="auth-card" onSubmit={submit}>
-          <h2>{signup ? "Create your account" : "Welcome back"}</h2>
-          <p className="muted">
-            {signup ? "Already have an account?" : "New here?"}{" "}
-            <button type="button" className="link" onClick={() => { setMode(signup ? "login" : "signup"); setError(null); }}>
-              {signup ? "Log in" : "Create an account"}
-            </button>
-          </p>
-
-          {signup && (
-            <label>
-              Name <span className="muted">(optional)</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} />
-            </label>
-          )}
-          <label>
-            Email
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" autoFocus />
-          </label>
-          <label>
-            Password
-            <div className="pw">
-              <input
-                type={showPw ? "text" : "password"}
-                required
-                minLength={signup ? 8 : 1}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={signup ? "new-password" : "current-password"}
-              />
-              <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"}>
-                {showPw ? "Hide" : "Show"}
+        <div className="auth-side">
+          <div className="auth-theme">
+            <ThemeToggle compact />
+          </div>
+          <form className="auth-card" onSubmit={submit}>
+            <h2>{signup ? "Create your account" : "Welcome back"}</h2>
+            <p className="muted">
+              {signup ? "Already have an account?" : "New here?"}{" "}
+              <button type="button" className="link" onClick={() => { setMode(signup ? "login" : "signup"); setError(null); }}>
+                {signup ? "Log in" : "Create an account"}
               </button>
-            </div>
-            {signup && <span className="muted field-hint">At least 8 characters.</span>}
-          </label>
+            </p>
 
-          {error && <p className="notice error" role="alert">{error}</p>}
+            {signup && (
+              <label>
+                Name <span className="muted">(optional)</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} />
+              </label>
+            )}
+            <label>
+              Email
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" autoFocus />
+            </label>
+            <label>
+              Password
+              <div className="pw">
+                <input
+                  type={showPw ? "text" : "password"}
+                  required
+                  minLength={signup ? 8 : 1}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                />
+                <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"}>
+                  {showPw ? "Hide" : "Show"}
+                </button>
+              </div>
+              {signup && <span className="muted field-hint">At least 8 characters.</span>}
+            </label>
 
-          <button className="primary wide" type="submit" disabled={busy}>
-            {busy ? (signup ? "Creating account…" : "Logging in…") : signup ? "Create account" : "Log in"}
-          </button>
-          {slow && <p className="muted waking" role="status">Waking the server. The first request can take up to a minute.</p>}
-        </form>
-      </div>
+            {error && <p className="notice error" role="alert">{error}</p>}
+
+            <button className="primary wide" type="submit" disabled={busy}>
+              {busy ? (signup ? "Creating account…" : "Logging in…") : signup ? "Create account" : "Log in"}
+            </button>
+            {slow && <p className="muted waking" role="status">Waking the server. The first request can take up to a minute.</p>}
+          </form>
+        </div>
     </div>
   );
 }
