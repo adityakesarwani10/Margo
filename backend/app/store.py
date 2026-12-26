@@ -77,7 +77,8 @@ def load_session(chat: dict) -> Session:
     database = db.get_db()
     chat_id = chat["_id"]
     meta = list(database.documents.find({"chat_id": chat_id}, {"pages": 0}).sort("created_at", 1))
-    key = tuple(d["_id"] for d in meta)
+    # Includes the OCR progress, so the index is rebuilt as scanned pages are read.
+    key = tuple((d["_id"], len(d.get("ocr_pending", []))) for d in meta)
 
     hit = cache.get(chat_id, key)
     if hit:

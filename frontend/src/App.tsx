@@ -8,6 +8,7 @@ import ChatPanel from "./components/ChatPanel";
 import QuizPanel from "./components/QuizPanel";
 import SummaryPanel from "./components/SummaryPanel";
 import PageViewer from "./components/PageViewer";
+import ReadingStatus from "./components/ReadingStatus";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -117,6 +118,29 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
     };
   }, [currentId]);
 
+  // While scanned pages are being read, refresh the PDFs' progress.
+  const readingId = detail?.documents.some((d) => d.ocr_pending && !d.ocr_error) ? detail.id : null;
+  useEffect(() => {
+    if (!readingId) return;
+    const timer = setInterval(() => {
+      api
+        .getChat(readingId)
+        .then((r) => setDetail((d) => (d && d.id === r.id ? { ...d, documents: r.documents } : d)))
+        .catch(() => {}); // try again on the next tick
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [readingId]);
+
+  async function retryOcr(doc: DocInfo) {
+    if (!detail) return;
+    try {
+      await api.retryOcr(detail.id, doc.id);
+      setDetail((d) => d && { ...d, documents: d.documents.map((x) => (x.id === doc.id ? { ...x, ocr_error: null } : x)) });
+    } catch (e) {
+      setUploadMsg((e as Error).message);
+    }
+  }
+
   const updateChat = (c: ChatSummary) =>
     setChats((cs) => [c, ...cs.filter((x) => x.id !== c.id)]);
 
@@ -182,6 +206,18 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
   const docIds = selected.size ? [...selected] : undefined;
   const hasDocs = !!detail && detail.documents.length > 0;
 
+  // Chat, quiz and summary stay locked until the PDFs in use are ready.
+  const inScope = detail?.documents.filter((d) => !selected.size || selected.has(d.id)) ?? [];
+  const reading = inScope.filter((d) => d.ocr_pending && !d.ocr_error);
+  const unread = inScope.length > 0 && inScope.every((d) => d.ocr_pending && !d.num_chars);
+  const blocked = uploading
+    ? "Uploading your PDF…"
+    : reading.length
+      ? "Reading your PDF…"
+      : unread
+        ? "No pages read yet. Press ↻ on the PDF to retry."
+        : null;
+
   return (
     <div className="app">
       <Sidebar
@@ -219,7 +255,7 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
             <p>Add one or more PDFs to start a new chat. It's saved automatically, so you can come back to it any time.</p>
             <button className={`dropzone ${uploading ? "busy" : ""}`} onClick={() => landingInput.current?.click()} disabled={uploading}>
               {uploading ? (
-                <><span className="spinner" /> Reading your PDFs…</>
+                <ReadingStatus docs={[]} uploading />
               ) : (
                 <>
                   <strong>Add PDFs</strong>
@@ -253,9 +289,11 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
                 onToggle={toggle}
                 onAdd={addFiles}
                 onRemove={removeDoc}
+                onRetry={retryOcr}
                 onDownload={(d) => api.downloadDocument(detail.id, d)}
               />
               {uploadMsg && <p className="notice error">{uploadMsg}</p>}
+              {(uploading || reading.length > 0) && <ReadingStatus docs={reading} uploading={uploading} />}
               <nav className="tabs" role="tablist">
                 {TABS.map((t) => (
                   <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "tab active" : "tab"} onClick={() => setTab(t.id)}>
@@ -270,16 +308,17 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
                 chatId={detail.id}
                 initialMessages={detail.messages}
                 hasDocs={hasDocs}
+                blocked={blocked}
                 docIds={docIds}
                 onOpenPage={setViewing}
                 onActivity={refreshChats}
               />
             </div>
             <div className="panel" hidden={tab !== "quiz"}>
-              <QuizPanel key={detail.id} chatId={detail.id} hasDocs={hasDocs} docIds={docIds} initialAsked={detail.quiz_questions_asked} onOpenPage={setViewing} />
+              <QuizPanel key={detail.id} chatId={detail.id} hasDocs={hasDocs} blocked={blocked} docIds={docIds} initialAsked={detail.quiz_questions_asked} onOpenPage={setViewing} />
             </div>
             <div className="panel" hidden={tab !== "summary"}>
-              <SummaryPanel key={detail.id} chatId={detail.id} hasDocs={hasDocs} docIds={docIds} />
+              <SummaryPanel key={detail.id} chatId={detail.id} hasDocs={hasDocs} blocked={blocked} docIds={docIds} />
             </div>
           </>
         )}

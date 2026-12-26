@@ -11,7 +11,7 @@ const MODES = [
 ];
 const modeLabel = (id: string) => MODES.find((m) => m.id === id)?.label ?? id;
 
-export default function SummaryPanel({ chatId, hasDocs, docIds }: { chatId: string; hasDocs: boolean; docIds?: string[] }) {
+export default function SummaryPanel({ chatId, hasDocs, blocked, docIds }: { chatId: string; hasDocs: boolean; blocked: string | null; docIds?: string[] }) {
   const [mode, setMode] = useState("summary");
   const [result, setResult] = useState<Summary | null>(null);
   const [saved, setSaved] = useState<SummaryMeta[]>([]);
@@ -71,10 +71,11 @@ export default function SummaryPanel({ chatId, hasDocs, docIds }: { chatId: stri
             </button>
           ))}
         </div>
-        <button className="primary" disabled={!hasDocs || loading} onClick={generate}>
+        <button className="primary" disabled={!hasDocs || loading || !!blocked} onClick={generate}>
           {loading ? "Reading your PDFs…" : `Generate ${modeLabel(mode).toLowerCase()}`}
         </button>
         {!hasDocs && <p className="muted">Add a PDF to this chat first.</p>}
+        {hasDocs && blocked && <p className="muted">{blocked}</p>}
         {error && <p className="notice error">{error}</p>}
       </section>
 

@@ -92,7 +92,7 @@ flowchart LR
     API <--> G[(GridFS<br/>original PDFs)]
 ```
 
-1. **Upload.** `pypdf` extracts text page by page. The original file is stored in GridFS and the page text in MongoDB. Each page is split into overlapping chunks of about 1,200 characters that never cross a page boundary, so every chunk maps to exactly one page for citations.
+1. **Upload.** `pypdf` extracts text page by page. Pages that are only images (scans) are rendered and read in the background by a Groq vision model (`GROQ_VISION_MODEL`), so the page images are sent to Groq. The original file is stored in GridFS and the page text in MongoDB. Each page is split into overlapping chunks of about 1,200 characters that never cross a page boundary, so every chunk maps to exactly one page for citations.
 2. **Retrieve.** Questions are matched against chunks with **BM25+** keyword search. Groq has no embeddings API, and BM25 needs no model download. Short follow-ups borrow words from your previous question. Search indexes are cached per chat and rebuilt only when its PDFs change.
 3. **Answer.** The best chunks go to Groq as numbered sources, together with recent conversation history. The prompt requires a citation for every claim and allows outside knowledge only as a labelled last resort. The answer streams back and is saved when it finishes, or when you press Stop.
 4. **Quiz.** *Most important* ranks passages by **recurring concepts**, meaning terms that appear on many pages, with repeated headers and footers ignored, plus **emphasis cues** such as "is defined as", "important" and "types of". It always includes the best passages not used yet, and earlier questions are sent with an instruction not to repeat them. Groq's JSON mode returns the quiz, and every question is validated before you see it.
@@ -311,7 +311,7 @@ cd frontend && npm run build
 | "Can't reach the backend" in the browser | The backend isn't running on port 8000. |
 | Everyone is logged out after a restart | Set `JWT_SECRET` in `.env`. |
 | "Groq rate limit reached" | The free tier limits tokens per minute. Wait a moment, ask for fewer quiz questions, or lower `TOP_K`. |
-| "No text could be extracted" | The PDF is scanned images. Run OCR first: `ocrmypdf in.pdf out.pdf`. |
+| Scanned PDF is slow or shows "pages unread" | Scanned pages are read by a Groq vision model, a few per minute on the free tier. Press ↻ to continue after a rate limit. |
 | `ensurepip is not available` (Linux) | `sudo apt install python3-venv` |
 | `Address already in use` | An old server is still running: `pkill -f uvicorn` |
 
@@ -336,7 +336,6 @@ Build the frontend with `npm run build` and serve `frontend/dist` from any stati
 - [ ] Written exam questions with model answers
 - [ ] A progress page with quiz scores across all chats
 - [ ] Semantic (meaning-based) search alongside BM25
-- [ ] OCR for scanned PDFs
 - [ ] Password reset and email verification
 - [ ] Flashcards with spaced repetition
 
